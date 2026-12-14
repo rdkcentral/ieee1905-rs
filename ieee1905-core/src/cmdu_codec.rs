@@ -2452,7 +2452,15 @@ impl CMDU {
 
     pub fn fragment(self, kind: CMDUFragmentation, max_size: usize) -> anyhow::Result<Vec<CMDU>> {
         Ok(match kind {
-            CMDUFragmentation::TLVBoundary => self.fragment_tlv_boundary(max_size)?,
+            CMDUFragmentation::TLVBoundary => match self.clone().fragment_tlv_boundary(max_size) {
+                Ok(fragments) => fragments,
+                // A single TLV, such as a DPP Configuration Response, can exceed the MTU.
+                // TLV-boundary fragmentation cannot split that TLV, so use byte boundaries.
+                Err(e) if e.to_string().contains("TLV is too large") => {
+                    self.fragment_byte_boundary(max_size)
+                }
+                Err(e) => return Err(e),
+            },
             CMDUFragmentation::ByteBoundary => self.fragment_byte_boundary(max_size),
         })
     }
