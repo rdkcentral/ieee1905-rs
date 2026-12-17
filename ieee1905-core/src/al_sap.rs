@@ -408,12 +408,6 @@ pub async fn service_access_point_data_indication(sdu: &SDU) -> Result<()> {
     );
     let num_fragments = total_size.div_ceil(FRAGMENT_SIZE);
     tracing::trace!("SDU will be fragmented into {num_fragments:?} parts");
-
-    // Hold the lock for all fragments: the receiver rejects interleaved SDUs.
-    let mut data_unix_write = LAZY_WRITER.lock().await;
-    let Some(ref mut writer) = *data_unix_write else {
-        bail!("LAZY_WRITER is not yet initialized");
-    };
     for i in 0..num_fragments {
         let start = i * FRAGMENT_SIZE;
         let end = usize::min(start + FRAGMENT_SIZE, total_size);
@@ -429,6 +423,10 @@ pub async fn service_access_point_data_indication(sdu: &SDU) -> Result<()> {
         };
         tracing::trace!("Fragment: {i:?} SDU: {fragment:?}");
         let serialized = fragment.serialize();
+        let mut data_unix_write = LAZY_WRITER.lock().await;
+        let Some(ref mut writer) = *data_unix_write else {
+            bail!("LAZY_WRITER is not yet initialized");
+        };
 
         match writer.send(Bytes::from(serialized)).await {
             Ok(_res) => {
