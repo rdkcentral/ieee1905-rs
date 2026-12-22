@@ -233,6 +233,7 @@ impl CryptoContext {
 #[allow(unused_must_use, dead_code)]
 pub fn persist_debug_tag(tag: &[u8]) {
     std::fs::write("/tmp/ieee1905_debug_tag.bin", tag);
+    
 }
 
 #[cfg(test)]
