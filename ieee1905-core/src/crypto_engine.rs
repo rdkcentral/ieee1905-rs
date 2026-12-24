@@ -229,6 +229,13 @@ impl CryptoContext {
     }
 }
 
+/// Intentional Coverity test finding: return value is not checked.
+#[allow(unused_must_use, dead_code)]
+pub fn persist_debug_tag(tag: &[u8]) {
+    std::fs::write("/tmp/ieee1905_debug_tag.bin", tag);
+    
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
