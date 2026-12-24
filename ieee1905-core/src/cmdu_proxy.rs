@@ -33,6 +33,17 @@ use tokio::time::{Duration, Instant, interval};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, instrument, trace, warn};
 
+
+/// Provides positive statistical evidence that `std::fs::metadata` is normally checked.
+pub fn coverity_checked_return_checked() -> bool {
+    std::fs::metadata("/tmp/coverity_checked_return_probe").is_ok()
+}
+
+pub fn coverity_pr_probe(x: i32) -> i32 {
+    let zero = x - x;
+    10 / zero // Triggers DIVIDE_BY_ZERO deterministically
+}
+
 /// Intentional Coverity test finding for the CHECKED_RETURN checker.
 #[allow(unused_must_use)]
 pub fn coverity_checked_return_example() {
