@@ -712,14 +712,13 @@ async fn send_cmdu_from_sdu(sdu: SDU) -> Result<()> {
             ));
         }
         tracing::debug!("Sending CMDU part from SDU via network");
-        spawn_named(
-            "cmdu_from_sdu",
-            cmdu_from_sdu_transmission(
-                sap_guard.interface_name.clone(),
-                sap_guard.sender.clone(),
-                sdu.clone(),
-            ),
-        );
+        let interface_name = sap_guard.interface_name.clone();
+        let sender = sap_guard.sender.clone();
+        drop(sap_guard);
+
+        // SDUs go to the network one at a time, in the order the SAP client sent them. With a
+        // task per SDU a later SDU could be transmitted before an earlier one.
+        cmdu_from_sdu_transmission(interface_name, sender, sdu).await;
         Ok(())
     } else {
         tracing::warn!("SAP instance not ready, skipping registration");
