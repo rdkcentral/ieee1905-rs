@@ -20,7 +20,7 @@
 use crate::cmdu::{CMDU, CMDUType};
 use crate::cmdu_handler::CMDUHandler;
 use crate::ethernet_subject_reception::EthernetFrameObserver;
-use crate::{next_task_id, spawn_named};
+use crate::next_task_id;
 use async_trait::async_trait;
 use pnet::datalink::MacAddr;
 use std::sync::Arc;
@@ -62,22 +62,17 @@ impl EthernetFrameObserver for CMDUObserver {
                 }
 
                 trace!("Processing CMDU type: {cmdu_type:?}");
-                let handler = Arc::clone(&self.handler); // Explicit type annotation
-                //TODO to clean up
-                //let interface_name = handler_ref.interface_name.clone(); // --> not needed for now unles we pass the interface to the handler
 
-                spawn_named(
-                    format!("handle_cmdu/{}", self.handler.interface_name),
-                    async move {
-                        if let Err(e) = handler
-                            .handle_cmdu(&cmdu, source_mac, destination_mac, interface_mac)
-                            .await
-                        {
-                            error!("Failed to handle CMDU: {e:?}");
-                        }
-                    }
-                    .instrument(info_span!(parent: None, "handle_cmdu", task = next_task_id(), mac = %source_mac)),
-                );
+                // CMDUs are handled one at a time, in the order they were received. With a task
+                // per CMDU a later CMDU could reach the SAP client before an earlier one.
+                if let Err(e) = self
+                    .handler
+                    .handle_cmdu(&cmdu, source_mac, destination_mac, interface_mac)
+                    .instrument(info_span!(parent: None, "handle_cmdu", task = next_task_id(), mac = %source_mac))
+                    .await
+                {
+                    error!("Failed to handle CMDU: {e:?}");
+                }
             }
             Err(e) => {
                 error!("Failed to parse CMDU: {:?}", e);
